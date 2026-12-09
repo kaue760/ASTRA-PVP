@@ -1,0 +1,71 @@
+name: Build ASTRA PVP APK from ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag da Release que contém ASTRA-PVP-Launcher-Source.zip"
+        required: true
+        default: "source"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout do preparador
+        uses: actions/checkout@v4
+
+      - name: Baixar ZIP anexado à Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p incoming source
+          gh release download "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "ASTRA-PVP-Launcher-Source.zip" \
+            --dir incoming
+          test -s incoming/ASTRA-PVP-Launcher-Source.zip
+
+      - name: Extrair projeto
+        run: |
+          unzip -q incoming/ASTRA-PVP-Launcher-Source.zip -d source
+          PROJECT_DIR="$(find source -name gradlew -type f -printf '%h\n' | head -n 1)"
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Não encontrei gradlew no ZIP. Confere se é o projeto Android completo."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          chmod +x "$PROJECT_DIR/gradlew"
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Configurar Android SDK e NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar componentes Android
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.2.11394342" "cmake;3.22.1"
+
+      - name: Compilar APK de teste
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Publicar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA-PVP-debug-APK
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
