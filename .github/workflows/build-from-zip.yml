@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag da Release que contém ASTRA-PVP-Launcher-Source.zip"
+        description: "Tag da Release que contém ASTRA-PVP-Launcher-Source-NOVO.zip"
         required: true
         default: "source"
 
@@ -27,13 +27,13 @@ jobs:
           mkdir -p incoming source
           gh release download "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --pattern "ASTRA-PVP-Launcher-Source.zip" \
+            --pattern "ASTRA-PVP-Launcher-Source-NOVO.zip" \
             --dir incoming
-          test -s incoming/ASTRA-PVP-Launcher-Source.zip
+          test -s incoming/ASTRA-PVP-Launcher-Source-NOVO.zip
 
       - name: Extrair projeto
         run: |
-          unzip -q incoming/ASTRA-PVP-Launcher-Source.zip -d source
+          unzip -q incoming/ASTRA-PVP-Launcher-Source-NOVO.zip -d source
           GRADLEW_PATH="$(find source -type f -name gradlew -print -quit)"
           if [ -z "$GRADLEW_PATH" ]; then
             echo "Não encontrei gradlew no ZIP. Confere se é o projeto Android completo."
