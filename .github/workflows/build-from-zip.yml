@@ -34,11 +34,14 @@ jobs:
       - name: Extrair projeto
         run: |
           unzip -q incoming/ASTRA-PVP-Launcher-Source.zip -d source
-          PROJECT_DIR="$(find source -name gradlew -type f -printf '%h\\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
+          GRADLEW_PATH="$(find source -type f -name gradlew -print -quit)"
+          if [ -z "$GRADLEW_PATH" ]; then
             echo "Não encontrei gradlew no ZIP. Confere se é o projeto Android completo."
+            find source -maxdepth 4 -type f | head -n 80
             exit 1
           fi
+          PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
+          echo "Gradle wrapper encontrado em: $GRADLEW_PATH"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           chmod +x "$PROJECT_DIR/gradlew"
 
