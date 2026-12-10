@@ -45,6 +45,72 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           chmod +x "$PROJECT_DIR/gradlew"
 
+      - name: Recuperar bibliotecas Git LFS
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs
+          git lfs install
+
+          mapfile -t POINTERS < <(python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          for path in root.rglob("*"):
+              if path.is_file():
+                  try:
+                      with path.open("rb") as f:
+                          head = f.read(120)
+                      if head.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                          print(path.relative_to(root).as_posix())
+                  except OSError:
+                      pass
+          PY
+          )
+
+          if [ "${#POINTERS[@]}" -eq 0 ]; then
+            echo "Nenhum ponteiro Git LFS encontrado."
+            exit 0
+          fi
+
+          echo "Ponteiros Git LFS encontrados:"
+          printf ' - %s\\n' "${POINTERS[@]}"
+          git clone --depth 1 https://github.com/Kallzzxa/SA-MP-Mobile-Launcher.git lfs-source
+          INCLUDE_LIST="$(IFS=,; echo "${POINTERS[*]}")"
+          git -C lfs-source lfs pull --include="$INCLUDE_LIST"
+
+          python3 - "$PROJECT_DIR" "$GITHUB_WORKSPACE/lfs-source" <<'PY'
+          import hashlib, pathlib, shutil, sys
+          project = pathlib.Path(sys.argv[1])
+          upstream = pathlib.Path(sys.argv[2])
+          restored = 0
+          for target in project.rglob("*"):
+              if not target.is_file():
+                  continue
+              try:
+                  data = target.read_bytes()
+              except OSError:
+                  continue
+              if not data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                  continue
+              fields = {}
+              for line in data.decode("utf-8", "replace").splitlines():
+                  parts = line.split()
+                  if len(parts) == 2:
+                      fields[parts[0]] = parts[1]
+              oid = fields.get("oid", "").removeprefix("sha256:")
+              source = upstream / target.relative_to(project)
+              if not oid or not source.is_file():
+                  raise SystemExit(f"Não encontrei o binário LFS correspondente: {target.relative_to(project)}")
+              digest = hashlib.sha256(source.read_bytes()).hexdigest()
+              if digest != oid:
+                  raise SystemExit(f"Hash diferente para {target.relative_to(project)}; não vou substituir por um arquivo incompatível.")
+              shutil.copy2(source, target)
+              restored += 1
+              print(f"Biblioteca restaurada e validada: {target.relative_to(project)}")
+          print(f"Total de bibliotecas Git LFS recuperadas: {restored}")
+          PY
+
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
