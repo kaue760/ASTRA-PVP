@@ -34,7 +34,7 @@ jobs:
       - name: Extrair projeto
         run: |
           unzip -q incoming/ASTRA-PVP-Launcher-Source.zip -d source
-          PROJECT_DIR="$(find source -name gradlew -type f -printf '%h\n' | head -n 1)"
+          PROJECT_DIR="$(find source -name gradlew -type f -printf '%h\\n' | head -n 1)"
           if [ -z "$PROJECT_DIR" ]; then
             echo "Não encontrei gradlew no ZIP. Confere se é o projeto Android completo."
             exit 1
@@ -50,12 +50,19 @@ jobs:
           cache: gradle
 
       - name: Configurar Android SDK e NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar componentes Android
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.2.11394342" "cmake;3.22.1"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;26.2.11394342" \
+            "cmake;3.22.1"
 
       - name: Compilar APK de teste
         working-directory: ${{ env.PROJECT_DIR }}
