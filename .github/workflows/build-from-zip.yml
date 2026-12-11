@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag da Release que contém ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip"
+        description: "Tag da Release que contém ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip"
         required: true
         default: "source"
 
@@ -26,21 +26,21 @@ jobs:
         run: |
           mkdir -p incoming source
           ASSET_URL="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
-            --jq '.assets[] | select(.name == "ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip") | .browser_download_url' | head -n 1)"
+            --jq '.assets[] | select(.name == "ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip") | .browser_download_url' | head -n 1)"
           if [ -z "$ASSET_URL" ]; then
-            echo "Não encontrei ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip na Release: $TAG"
+            echo "Não encontrei ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip na Release: $TAG"
             gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name'
             exit 1
           fi
           echo "Baixando: $ASSET_URL"
           curl --fail --location --retry 3 --retry-delay 2 \
-            "$ASSET_URL" -o "incoming/ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip"
-          test -s "incoming/ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip"
-          unzip -tq "incoming/ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip"
+            "$ASSET_URL" -o "incoming/ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip"
+          test -s "incoming/ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip"
+          unzip -tq "incoming/ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip"
 
       - name: Extrair projeto
         run: |
-          unzip -q "incoming/ASTRA-PVP-Launcher-v2.3-AUTO-DATA.zip" -d source
+          unzip -q "incoming/ASTRA-PVP-Launcher-v2_3-AUTO-DATA.zip" -d source
           GRADLEW_PATH="$(find source -type f -name gradlew -print -quit)"
           if [ -z "$GRADLEW_PATH" ]; then
             echo "Não encontrei gradlew no ZIP. Confere se é o projeto Android completo."
